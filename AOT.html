@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SCOUT RECRUITMENT FORM</title>
+  <style>
+    body{font-family:Arial, Helvetica, sans-serif;display:flex;flex-direction:column;min-height:100vh;margin:0}
+    header{text-align:center;padding:24px 12px}
+    main{flex:1;display:flex;align-items:center;justify-content:center;padding:12px}
+    .card{width:100%;max-width:720px;border-radius:8px;padding:20px;box-shadow:0 6px 18px rgba(0,0,0,0.08)}
+    label{display:block;margin:10px 0 6px;font-weight:600}
+    input[type="text"], textarea, select{width:100%;padding:10px;border:1px solid #ccc;border-radius:6px;font-size:14px}
+    textarea{min-height:100px;resize:vertical}
+    .row{display:flex;gap:12px}
+    .row > *{flex:1}
+    .actions{display:flex;justify-content:flex-end;margin-top:16px}
+    button{padding:12px 18px;border:none;border-radius:8px;font-weight:700;cursor:pointer}
+    .join{background:#0b74de;color:white}
+    footer{text-align:center;padding:14px;font-weight:700;color:red}
+    .small-note{font-size:13px;color:#666;margin-top:6px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SCOUT RECRUITMENT FORM</h1>
+  </header>
+
+  <main>
+    <div class="card">
+      <form id="recruitForm">
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" placeholder="Your full name" required />
+
+        <label for="address">Address</label>
+        <textarea id="address" name="address" placeholder="Street, city, state, country" required></textarea>
+
+        <label for="regiment">Type of regiment you want to join</label>
+        <select id="regiment" name="regiment">
+          <option value="Survey Corps">Survey Corps</option>
+          <option value="Garrison Regiment">Garrison Regiment</option>
+          <option value="Military Police">Military Police</option>
+          <option value="Cadet/Training">Cadet/Training Corps</option>
+        </select>
+
+        <label>Are you Marleyan or Eldian?</label>
+        <div class="row" style="align-items:center">
+          <label style="font-weight:normal"><input type="radio" name="ethnicity" value="Marleyan" required> Marleyan</label>
+          <label style="font-weight:normal"><input type="radio" name="ethnicity" value="Eldian" required> Eldian</label>
+        </div>
+
+        <div class="actions">
+          <button id="joinBtn" type="button" class="join">Join Now</button>
+        </div>
+        <p class="small-note">When you click <strong>Join Now</strong>, a PDF containing your filled form will be downloaded to your computer.</p>
+      </form>
+    </div>
+  </main>
+
+  <footer>
+    CAUTION YOU WHOULD BE EATEN BY THE TITAN
+  </footer>
+
+  <!-- Libraries used: html2canvas and jsPDF (both loaded from CDNs). These allow generating a client-side PDF that the browser downloads. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    (function(){
+      const { jsPDF } = window.jspdf;
+      const joinBtn = document.getElementById('joinBtn');
+      const form = document.getElementById('recruitForm');
+
+      function getFormData(){
+        const data = {};
+        data.name = document.getElementById('name').value.trim();
+        data.address = document.getElementById('address').value.trim();
+        data.regiment = document.getElementById('regiment').value;
+        const eth = form.querySelector('input[name="ethnicity"]:checked');
+        data.ethnicity = eth ? eth.value : '';
+        return data;
+      }
+
+      function validate(data){
+        if(!data.name) { alert('Please enter your name.'); return false }
+        if(!data.address) { alert('Please enter your address.'); return false }
+        if(!data.ethnicity) { alert('Please select Marleyan or Eldian.'); return false }
+        return true;
+      }
+
+      async function makePdfFromData(data){
+        // Create a temporary DOM node to style the PDF content nicely
+        const wrapper = document.createElement('div');
+        wrapper.style.padding = '18px';
+        wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
+        wrapper.style.width = '800px';
+
+        const html = `
+          <h2 style="text-align:center;margin-bottom:8px">TITAN RECRUITMENT APPLICATION</h2>
+          <p><strong>Full name:</strong> ${escapeHtml(data.name)}</p>
+          <p><strong>Address:</strong><br>${escapeHtml(data.address).replace(/\n/g,'<br>')}</p>
+          <p><strong>Regiment:</strong> ${escapeHtml(data.regiment)}</p>
+          <p><strong>Ethnicity:</strong> ${escapeHtml(data.ethnicity)}</p>
+          <hr style="margin:14px 0">
+          <p style="color:red;font-weight:700;text-align:center">CAUTION YOU WHOULD BE EATEN BY THE TITAN</p>
+        `;
+        wrapper.innerHTML = html;
+        document.body.appendChild(wrapper);
+
+        // Use html2canvas to render the node, then put into jsPDF
+        const canvas = await html2canvas(wrapper, {scale:2});
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({unit:'pt',format:'a4'});
+
+        // Calculate width/height to fit A4 while preserving aspect
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const imgWidth = canvas.width;
+        const imgHeight = canvas.height;
+        const ratio = Math.min(pageWidth / imgWidth, pageHeight / imgHeight);
+        const renderWidth = imgWidth * ratio;
+        const renderHeight = imgHeight * ratio;
+
+        pdf.addImage(imgData, 'PNG', (pageWidth - renderWidth)/2, 30, renderWidth, renderHeight);
+
+        // cleanup
+        document.body.removeChild(wrapper);
+
+        // Save with filename containing name (safe filename)
+        const safeName = data.name.replace(/[^a-z0-9\-]/gi,'_').substring(0,40) || 'applicant';
+        pdf.save(`titan_application_${safeName}.pdf`);
+      }
+
+      function escapeHtml(str){
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      joinBtn.addEventListener('click', async function(){
+        const data = getFormData();
+        if(!validate(data)) return;
+        // Generate and download PDF
+        joinBtn.disabled = true;
+        joinBtn.textContent = 'Generating PDF...';
+        try{
+          await makePdfFromData(data);
+        }catch(err){
+          console.error(err);
+          alert('Something went wrong while generating the PDF. Check console for details.');
+        }finally{
+          joinBtn.disabled = false;
+          joinBtn.textContent = 'Join Now';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
